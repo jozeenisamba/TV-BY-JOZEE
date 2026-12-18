@@ -112,28 +112,28 @@ const store={load(){try{const d=JSON.parse(localStorage.getItem('espoirtv')||'{}
  save(){try{localStorage.setItem('espoirtv',JSON.stringify({f:[...Favs.s],h:Hist,r:Recent,c:Cfg}))}catch(e){}}};
 const Search={run(q,f){q=q.toLowerCase().trim();return ALL.filter(x=>(f=='all'||x.type==f)&&(x.title.toLowerCase().includes(q)||x.genres.some(g=>g.toLowerCase().includes(q))))}};
 
-/* ============ 3. PLAYER INTERFACE (swap DemoAdapter for an ExoPlayer/Media3 bridge) ============ */
+/* ============ 3. PLAYER INTERFACE (native video-player bridge) ============ */
 class PlayerAdapter{load(item,o){}play(){}pause(){}seek(d){}destroy(){}on(e,f){(this.h=this.h||{})[e]=f}emit(e,v){this.h&&this.h[e]&&this.h[e](v)}}
-class DemoAdapter extends PlayerAdapter{ /* simulates states only; no media is played */
- load(item,o){this.destroy();this.item=item;this.dur=o.dur;this.pos=o.start*o.dur;this.playing=false;this.emit('state','loading');
-  this.t=setTimeout(()=>{if(item.fail)return this.emit('state','error');this.emit('state','ready');this.play()},1200)}
- play(){this.playing=true;clearInterval(this.i);this.i=setInterval(()=>{this.pos++;this.emit('time',this.pos)},1000);this.emit('playing',true)}
- pause(){this.playing=false;clearInterval(this.i);this.emit('playing',false)}
- seek(d){this.pos=Math.max(0,Math.min(this.dur||1e9,this.pos+d));this.emit('time',this.pos)}
- destroy(){clearTimeout(this.t);clearInterval(this.i)}}
-const A=new DemoAdapter(),P={au:0,su:0},$=s=>document.querySelector(s);
+class NativeAdapter extends PlayerAdapter{
+ load(item){this.destroy();this.item=item;this.emit('state','loading');const bridge=window.flutter_inappwebview;
+  if(!item.url||!bridge||typeof bridge.callHandler!='function')return this.emit('state','error');
+  const headers={};if(item.hdr&&typeof item.hdr=='object'){if(typeof item.hdr.ref=='string')headers.Referer=item.hdr.ref;if(typeof item.hdr.ua=='string')headers['User-Agent']=item.hdr.ua}
+  bridge.callHandler('playChannel',item.title,item.url,item.co||'Unknown',item.cat||'General',headers)
+   .then(()=>{if(this.item===item)closeP()}).catch(()=>this.emit('state','error'))}
+ play(){}pause(){}seek(){}destroy(){this.item=null}}
+const A=new NativeAdapter(),P={au:0,su:0},$=s=>document.querySelector(s);
 const tf=s=>{s=Math.floor(s);const h=Math.floor(s/3600),m=Math.floor(s%3600/60);return(h?h+':':'')+String(m).padStart(h?2:1,'0')+':'+String(s%60).padStart(2,'0')};
 function openPlayer(x,ep){const live=x.type=='channel';P.prev=document.activeElement;P.au=0;P.su=Cfg.subs;
  if(live){Recent=[x.id,...Recent.filter(i=>i!=x.id)].slice(0,8);store.save()}
  const c=DATA.continue.find(z=>z[0]==x.id),dur=live?0:(ep?ep.min:x.min||45)*60;
- $('#player').innerHTML=`<div style="display:flex;justify-content:space-between;gap:1rem"><div><h1 style="font-size:2rem">${x.title}</h1><p class=mu>${live?'LIVE · '+x.co+' · '+x.cat+(x.q?' · '+x.q:''):ep?'Season '+ep.s+' · '+ep.t:x.genres.join(' / ')}</p></div><p class=mu style="text-align:right">Preview player<br>${x.url?'Stream URL mapped · engine not connected':'No stream attached'}</p></div>
+ $('#player').innerHTML=`<div style="display:flex;justify-content:space-between;gap:1rem"><div><h1 style="font-size:2rem">${x.title}</h1><p class=mu>${live?'LIVE · '+x.co+' · '+x.cat+(x.q?' · '+x.q:''):ep?'Season '+ep.s+' · '+ep.t:x.genres.join(' / ')}</p></div><p class=mu style="text-align:right">${x.url?'Opening native player…':'No stream attached'}</p></div>
  <div style="text-align:center"><div id=pst></div><p id=psub style="margin-top:2rem"></p></div>
  <div>${live?'<p><span class=live style="position:static">● LIVE</span></p>':'<div class=bar><i id=pb></i></div><p class=mu id=pt></p>'}<div class=ctl>
  <button class="b p" id=pp data-f data-a=pp>❚❚ Pause</button>${live?'':'<button class=b data-f data-a=sk data-v=-10>⏪ 10s</button><button class=b data-f data-a=sk data-v=10>10s ⏩</button>'}
  <button class=b id=bau data-f data-a=au>Audio: ${DATA.audio[0]}</button><button class=b id=bsu data-f data-a=su>Subtitles: ${DATA.subs[P.su]}</button>
  <button class=b data-f data-a=fs>⛶ Fullscreen</button><button class=b data-f data-a=close>✕ Close</button></div></div>`;
  $('#player').classList.add('on');subLine();
- A.on('state',s=>{$('#pst').innerHTML=s=='loading'?'<div class=spin></div><p class=mu>Connecting…</p>':s=='error'?'<h2>Playback error</h2><p class=mu>This source could not be opened. Check the connection and retry.</p><button class="b p" data-f data-a=retry style="margin-top:1rem">Retry</button>':'<p class=mu>Player surface — connect a playback engine here</p>';if(s=='error')$('#pst [data-a=retry]').focus()});
+ A.on('state',s=>{$('#pst').innerHTML=s=='loading'?'<div class=spin></div><p class=mu>Connecting…</p>':s=='error'?'<h2>Playback error</h2><p class=mu>This source could not be opened. Check the connection and retry.</p><button class="b p" data-f data-a=retry style="margin-top:1rem">Retry</button>':'<p class=mu>Opening native player…</p>';if(s=='error')$('#pst [data-a=retry]').focus()});
  A.on('time',t=>{if(!dur)return;$('#pt').textContent=tf(t)+' / '+tf(dur);$('#pb').style.width=Math.min(100,t/dur*100)+'%'});
  A.on('playing',p=>{$('#pp').textContent=p?'❚❚ Pause':'▶ Play'});
  P.opts={dur,start:c?c[1]:0};P.x=x;A.load(x,P.opts);$('#pp').focus()}

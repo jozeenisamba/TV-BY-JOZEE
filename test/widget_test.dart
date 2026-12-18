@@ -22,6 +22,12 @@ void main() {
       html,
       contains("ArrowLeft:'L',ArrowRight:'R',ArrowUp:'U',ArrowDown:'D'"),
     );
+    expect(html, contains('class NativeAdapter'));
+    expect(html, contains("callHandler('playChannel'"));
+    expect(
+      html,
+      isNot(contains('Player surface — connect a playback engine here')),
+    );
     expect(html, contains(r"const n=$('.ni.on');n&&n.focus();return false"));
   });
 
@@ -53,6 +59,40 @@ void main() {
       expect(data['ch'][1][1], 'Sports');
     },
   );
+
+  test('validates TV details sent from the WebView player', () {
+    final channel = channelFromBridgeArgs([
+      'Citizen TV',
+      'https://example.com/citizen.m3u8',
+      'Kenya',
+      'News',
+    ]);
+
+    expect(channel.name, 'Citizen TV');
+    expect(channel.country, 'Kenya');
+    expect(channel.category, 'News');
+    expect(channel.streamUrl, 'https://example.com/citizen.m3u8');
+    final channelWithHeaders = channelFromBridgeArgs([
+      'Protected TV',
+      'https://example.com/protected.m3u8',
+      'Kenya',
+      'News',
+      {'Referer': 'https://example.com/', 'User-Agent': 'TV BY JOZEE'},
+    ]);
+    expect(channelWithHeaders.httpHeaders, {
+      'Referer': 'https://example.com/',
+      'User-Agent': 'TV BY JOZEE',
+    });
+    expect(
+      () => channelFromBridgeArgs([
+        'Invalid TV',
+        'javascript:alert(1)',
+        'Unknown',
+        'General',
+      ]),
+      throwsFormatException,
+    );
+  });
 
   test('combines all reference and M3U channels with categories', () async {
     final reference = await File('tv-by-jozee.html').readAsString();

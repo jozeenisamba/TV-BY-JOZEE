@@ -8,6 +8,7 @@ class TVChannel {
   final String description;
   final String streamUrl;
   final String? logo;
+  final Map<String, String> httpHeaders;
 
   String get continent => PlaylistService.continentForCountry(country);
 
@@ -37,6 +38,7 @@ class TVChannel {
     required this.description,
     required this.streamUrl,
     this.logo,
+    this.httpHeaders = const {},
   });
 }
 
