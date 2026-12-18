@@ -367,6 +367,131 @@ class PlaylistService {
     ),
   ];
 
+  static const Map<String, String> _categoryNames = {
+    'auto': 'Auto',
+    'automotive': 'Auto',
+    'business': 'Business',
+    'comedy': 'Comedy',
+    'cooking': 'Cooking',
+    'culture': 'Culture',
+    'documentary': 'Documentary',
+    'education': 'Education',
+    'entertainment': 'Entertainment',
+    'general': 'General',
+    'kids': 'Kids',
+    'lifestyle': 'Lifestyle',
+    'movie': 'Movies',
+    'movies': 'Movies',
+    'music': 'Music',
+    'news': 'News',
+    'outdoor': 'Outdoor',
+    'public': 'Public',
+    'relax': 'Relax',
+    'religious': 'Religious',
+    'religion': 'Religious',
+    'series': 'Series',
+    'sports': 'Sports',
+    'travel': 'Travel',
+  };
+
+  static final List<(String, RegExp)> _channelCategoryMatchers = [
+    (
+      'Sports',
+      RegExp(
+        r'\b(?:sports?|football|soccer|cricket|rugby|tennis|basketball|boxing|wrestling|golf|motorsport)\b',
+        caseSensitive: false,
+      ),
+    ),
+    ('News', RegExp(r'\b(?:news|headlines|breaking)\b', caseSensitive: false)),
+    (
+      'Movies',
+      RegExp(
+        r'\b(?:movies?|films?|cinema|cinemas|bollywood|hollywood|nollywood)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Series',
+      RegExp(
+        r'\b(?:series|serials?|dramas?|telenovelas?|soap opera)\b',
+        caseSensitive: false,
+      ),
+    ),
+    ('Music', RegExp(r'\b(?:music|musical|hits)\b', caseSensitive: false)),
+    (
+      'Kids',
+      RegExp(r'\b(?:kids?|children|cartoons?|junior)\b', caseSensitive: false),
+    ),
+    (
+      'Documentary',
+      RegExp(
+        r'\b(?:documentar(?:y|ies)|discovery|history|wildlife|nature)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Religious',
+      RegExp(
+        r'\b(?:religious?|religion|christian|gospel|church|faith|islamic?|quran|bible|prayer|jesus|catholic)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Business',
+      RegExp(
+        r'\b(?:business|finance|financial|market|markets|bloomberg|cnbc)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Education',
+      RegExp(
+        r'\b(?:education|educational|learning|university)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Cooking',
+      RegExp(
+        r'\b(?:cooking|cook|food|kitchen|culinary)\b',
+        caseSensitive: false,
+      ),
+    ),
+    ('Travel', RegExp(r'\b(?:travel|tourism|tourist)\b', caseSensitive: false)),
+    (
+      'Auto',
+      RegExp(r'\b(?:auto|automotive|motors?|cars?)\b', caseSensitive: false),
+    ),
+    (
+      'Comedy',
+      RegExp(r'\b(?:comedy|comedies|humou?r)\b', caseSensitive: false),
+    ),
+    ('Culture', RegExp(r'\b(?:culture|cultural)\b', caseSensitive: false)),
+    (
+      'Lifestyle',
+      RegExp(
+        r'\b(?:lifestyle|fashion|health|fitness|wellness|beauty)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Outdoor',
+      RegExp(
+        r'\b(?:outdoor|hunting|fishing|adventure|safari)\b',
+        caseSensitive: false,
+      ),
+    ),
+    (
+      'Public',
+      RegExp(r'\b(?:public|parliament|government)\b', caseSensitive: false),
+    ),
+    ('Relax', RegExp(r'\b(?:relax|ambient)\b', caseSensitive: false)),
+    (
+      'Entertainment',
+      RegExp(r'\b(?:entertainment|variety)\b', caseSensitive: false),
+    ),
+  ];
+
   static Future<List<TVChannel>> loadChannels() async {
     final content = await rootBundle.loadString('assets/channels_streams.m3u');
 
@@ -404,7 +529,10 @@ class PlaylistService {
         _extractAttribute(pendingInfo, 'tvg-country'),
         name,
       );
-      final category = _extractAttribute(pendingInfo, 'group-title');
+      final category = _resolveCategory(
+        _extractAttribute(pendingInfo, 'group-title'),
+        name,
+      );
       final logo = _extractAttribute(pendingInfo, 'tvg-logo');
 
       if (name.isNotEmpty) {
@@ -412,8 +540,8 @@ class PlaylistService {
           TVChannel(
             name: name,
             country: country.isEmpty ? 'Unknown' : country,
-            category: category.isEmpty ? 'Other' : category,
-            description: category.isEmpty ? 'Live television' : category,
+            category: category,
+            description: category,
             streamUrl: line,
             logo: logo.isEmpty ? null : logo,
           ),
@@ -449,6 +577,19 @@ class PlaylistService {
       }
     }
     return 'Unknown';
+  }
+
+  static String _resolveCategory(String category, String channelName) {
+    final normalized = category.trim().toLowerCase();
+    if (normalized.isNotEmpty) {
+      final knownCategory = _categoryNames[normalized];
+      if (knownCategory != null) return knownCategory;
+    }
+
+    for (final (matchedCategory, pattern) in _channelCategoryMatchers) {
+      if (pattern.hasMatch(channelName)) return matchedCategory;
+    }
+    return 'General';
   }
 
   static String _normalizeCountry(String country) {

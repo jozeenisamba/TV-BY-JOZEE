@@ -1,0 +1,48 @@
+name: Publish remote app content
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "tv-by-jozee.html"
+      - "assets/channels_streams.m3u"
+      - "assets/images/tv_by_jozee_ultimate.png"
+      - "remote/app-config.json"
+      - ".github/workflows/publish-remote-content.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Prepare remote content
+        run: |
+          mkdir -p _site
+          cp tv-by-jozee.html assets/channels_streams.m3u _site/
+          cp assets/images/tv_by_jozee_ultimate.png \
+            _site/tv-by-jozee-ultimate.png
+          jq --arg version "$GITHUB_RUN_NUMBER" \
+            '.version = $version' remote/app-config.json \
+            > _site/app-config.json
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+      - id: deployment
+        uses: actions/deploy-pages@v4
