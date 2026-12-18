@@ -139,7 +139,7 @@ function openPlayer(x,ep){const live=x.type=='channel';P.prev=document.activeEle
  P.opts={dur,start:c?c[1]:0};P.x=x;A.load(x,P.opts);$('#pp').focus()}
 function subLine(){const e=$('#psub');if(e){e.textContent=P.su?'Sample subtitle ('+DATA.subs[P.su]+')':'';e.style.fontSize=Cfg.subsize?'1.7rem':'1.15rem'}}
 function closeP(){A.destroy();$('#player').classList.remove('on');try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}
- const p=P.prev;p&&p.isConnected?p.focus():$('#view [data-f]')?.focus()}
+ const p=P.prev;if(p&&p.isConnected){p.focus()}else{const first=$('#view [data-f]');if(first)first.focus()}}
 
 /* ============ 4. UI COMPONENTS ============ */
 const esc=s=>s.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -162,10 +162,10 @@ const V={
  live(){const L=DATA.channels.filter(c=>(S.lc=='All'||c.cat==S.lc)&&(S.lco=='All'||c.co==S.lco)),sel=L.find(c=>c.id==S.sel)||L[0];
   return`<div class=row style="justify-content:space-between;align-items:center"><h1>Live TV</h1>${btn('chs','','Search channels')}</div>`+chips('lc',DATA.channelCats,S.lc)+chips('lco',DATA.countries,S.lco)
   +`<div class=livewrap><div>${R('Recently Watched',Recent.map(byId))}<h2>${L.length} channels</h2>${grid(L,'g2',S.lim)}${L.length>S.lim?btn('more','','Show more channels'):''}</div><aside id=info>${info(sel)}</aside></div>`},
- movies(){const g=['All',...new Set(DATA.movies.flatMap(m=>m.genres))];return`<h1>Movies</h1>`+chips('mg',g,S.mg)+grid(DATA.movies.filter(m=>S.mg=='All'||m.genres.includes(S.mg)))},
+ movies(){const g=['All',...new Set(DATA.movies.reduce((genres,m)=>genres.concat(m.genres),[]))];return`<h1>Movies</h1>`+chips('mg',g,S.mg)+grid(DATA.movies.filter(m=>S.mg=='All'||m.genres.includes(S.mg)))},
  shows(){return`<h1>TV Shows</h1>`+grid(DATA.shows)},
  sports(){return`<h1>Sports</h1>`+R('Live sports channels',DATA.channels.filter(c=>c.cat=='Sports'))+R('Films & shows',ALL.filter(x=>x.type!='channel'&&x.genres.includes('Sports')))},
- cats(){const g=[...new Set(ALL.flatMap(x=>x.genres))].sort();return`<h1>Categories</h1><div class="grid g2">${g.map(n=>`<button class=b data-f data-a=genre data-id="${n}" style="padding:1.6rem 1.2rem">${n}<div class=sub>${ALL.filter(x=>x.genres.includes(n)).length} titles</div></button>`).join('')}</div>`},
+ cats(){const g=[...new Set(ALL.reduce((genres,x)=>genres.concat(x.genres),[]))].sort();return`<h1>Categories</h1><div class="grid g2">${g.map(n=>`<button class=b data-f data-a=genre data-id="${n}" style="padding:1.6rem 1.2rem">${n}<div class=sub>${ALL.filter(x=>x.genres.includes(n)).length} titles</div></button>`).join('')}</div>`},
  genre(n){return`<h1>${n}</h1>`+grid(ALL.filter(x=>x.genres.includes(n)))},
  favs(){const l=ALL.filter(x=>Favs.has(x.id));return`<h1>Favorites</h1>`+(l.length?grid(l):'<p class=mu style="margin-top:1rem">Nothing here yet. Open a title or channel and choose Add to Favorites.</p>')},
  search(){const rs=S.q?Search.run(S.q,S.sf):[],keys='ABCDEFGHIJKLMNOPQRSTUVWXYZ1234567890'.split('').map(k=>`<button data-f data-a=key data-v="${k}">${k}</button>`).join('')+'<button data-f data-a=key data-v="SP">␣</button><button data-f data-a=key data-v="BS">⌫</button><button data-f data-a=key data-v="CLR">Clear</button>';

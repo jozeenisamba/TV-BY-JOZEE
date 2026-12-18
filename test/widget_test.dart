@@ -31,6 +31,13 @@ void main() {
     expect(html, contains(r"const n=$('.ni.on');n&&n.focus();return false"));
   });
 
+  test('uses JavaScript syntax supported by older Android TV WebViews', () async {
+    final html = await File('tv-by-jozee.html').readAsString();
+
+    expect(html, isNot(contains('?.')));
+    expect(html, isNot(contains('.flatMap(')));
+  });
+
   test(
     'appends playlist channels without dropping the reference data script',
     () {
